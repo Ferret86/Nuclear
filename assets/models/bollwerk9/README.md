@@ -20,6 +20,13 @@ deshalb liegt der Kern teilweise frei.
   abgerissen, Dachgeländer verbogen
 - Strahlungswarnzeichen und „GEFAHR STRAHLUNG“ auf der intakten rechten Rückenhälfte
   (Kühlrippen, 2 Abgasrohre)
+- **Cockpit:** Einschuss in der rechten Scheibenhälfte, ebenfalls ein echtes Boolean-Loch.
+  Stehengebliebene Glaszacken, verbogener Rahmen, Kabel mit Funken, rotes Notlicht im Inneren,
+  ein Stirnscheinwerfer erloschen, Glasscherben am Boden
+- **Rechter Arm abgerissen:** Übrig sind Schultergelenk, Oberarmstumpf mit verkohltem, zerfetztem
+  Ende, abgerissene Hydraulikzylinder mit tropfendem Öl und herabhängende Kabel mit Funken.
+  Die Schienenkanone liegt als Wrack mit Schleifspur und Erdwall vor dem Mech; zwei Spulen sind
+  herausgebrochen, die Schienen erloschen.
 - Licht: 3 cyanfarbene Lichtquellen zwischen Kern und Loch sowie Kraterglut. Nachts strahlt
   das Loch wie ein Scheinwerfer.
 
@@ -33,8 +40,8 @@ deshalb liegt der Kern teilweise frei.
 - **Linke Schulter:** Raketenwerfer 5×4 mit Gefechtsköpfen, Schutzklappe, Lüftung
 - **Rechte Schulter:** Drehturm mit Zwillings-Maschinenkanone, gelochten Laufmänteln,
   Mündungsbremsen, Munitionszuführung, Scheinwerfern
-- **Arme:** Schulterpanzer, Doppelhydraulik, Kabelbündel. Links eine sechsläufige Gatling-Kanone mit
-  Trommel, rechts eine Schienenkanone mit 11 Kupferspulen und leuchtenden Schienen
+- **Arme:** links Schulterpanzer, Doppelhydraulik, Kabelbündel und eine sechsläufige Gatling-Kanone
+  mit Trommel. Rechts nur noch der Stumpf (siehe oben).
 - **Beine:** Oberschenkel 4 × 4,4 m, große Kniepanzer, Schienbeinplatten, Doppelhydraulik,
   dreizehige Klauenfüße mit Zehenhydraulik, Stahlkrallen und Fersensporn
 - **Lack:** dreifarbiges Tarnmuster, Panzergrau, rot-weiße Markierungen, „BW-9“, „BOLLWERK“, „07“
@@ -54,7 +61,8 @@ blender -b -P tools/blender/build_bollwerk.py -- \
   --render renders/bollwerk9_hero.png --samples 256 --res 1600 900 --shot hero
 ```
 
-Kameras (`--shot`): `hero`, `reaktor` (Schadensstelle, hinten links), `front`, `side`, `nacht`.
+Kameras (`--shot`): `hero`, `reaktor` (Schadensstelle, hinten links), `wrack` (rechts vorn, mit Kanonenwrack),
+`front`, `side`, `nacht`.
 
 ## Hierarchie
 
@@ -68,12 +76,13 @@ BOLLWERK9 (Root)
     │   ├── Raketenwerfer_L
     │   ├── Kanonenturm_R
     │   ├── Oberarm_L ── Gatling_L
-    │   └── Oberarm_R ── Schienenkanone_R
+    │   └── Schulterstumpf_R          ← Arm abgerissen
     └── Huefte_L/R (Empty) ── Oberschenkel ── Unterschenkel ── Fuss
 ```
 
 ## Hinweise für Godot
 
+- Das Kanonenwrack gehört zur Umgebung, nicht zum Mech-Export.
 - Der Boolean wird beim glTF-Export angewendet. Das Loch ist also echte Geometrie.
   Der Schneidekörper selbst wird nicht exportiert.
 - Den Kern in Godot mit einem emissiven Shader (pulsierend) plus `OmniLight3D` umsetzen.

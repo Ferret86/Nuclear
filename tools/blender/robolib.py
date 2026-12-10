@@ -462,6 +462,8 @@ def light(name, kind, loc, rot, energy, color=(1, 1, 1), size=1.0, spot=None):
         ld.spot_blend = 0.6
         ld.shadow_soft_size = size
     ob = bpy.data.objects.new(name, ld)
+    if hasattr(ob, "visible_camera"):
+        ob.visible_camera = False  # Lichtquellen selbst nicht als Kugeln rendern
     ENV.objects.link(ob)
     ob.location = loc
     ob.rotation_euler = rot

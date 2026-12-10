@@ -240,19 +240,27 @@ for t in (0.16, 0.46):
     for x in (-2.2, 2.2):
         p = e_top.lerp(e_nose, t) + V((x, 0, 0))
         cp += [p + nrm * 0.02, p + nrm * 0.32]
-tb.hull(cp, M["canopy"])
+cg = B("Cockpitglas", bevel=0.03)
+cg.hull(cp, M["canopy"])
 fa, fb_ = e_top.lerp(e_nose, 0.1), e_top.lerp(e_nose, 0.52)
-for x in (-2.45, 0.0, 2.45):
+COCKPIT_HIT = e_top.lerp(e_nose, 0.3) + V((1.5, 0, 0)) + nrm * 0.25
+for x in (-2.45, 0.0):
     td.beam(fa + V((x, 0, 0)) + nrm * 0.2, fb_ + V((x, 0, 0)) + nrm * 0.2, 0.28 if x else 0.16,
             0.45, Pd, hint=(1, 0, 0))
-td.beam(fb_ + V((-2.6, 0, 0)) + nrm * 0.25, fb_ + V((2.6, 0, 0)) + nrm * 0.25, 0.4, 0.4, Pd)
-td.beam(fa + V((-2.6, 0, 0)) + nrm * 0.25, fa + V((2.6, 0, 0)) + nrm * 0.25, 0.4, 0.4, Pd)
+td.beam(fb_ + V((-2.6, 0, 0)) + nrm * 0.25, fb_ + V((0.3, 0, 0)) + nrm * 0.25, 0.4, 0.4, Pd)
+td.beam(fa + V((-2.6, 0, 0)) + nrm * 0.25, fa + V((0.4, 0, 0)) + nrm * 0.25, 0.4, 0.4, Pd)
+# rechter Scheibenrahmen: zerschossen, Reste nach außen verbogen
+td.beam(fa + V((2.45, 0, 0)) + nrm * 0.2, fa.lerp(fb_, 0.22) + V((2.6, 0, 0)) + nrm * 0.5,
+        0.28, 0.45, Pd, hint=(1, 0, 0))
+td.beam(fb_ + V((2.45, 0, 0)) + nrm * 0.2, fb_.lerp(fa, 0.2) + V((2.9, 0, 0)) + nrm * 0.9,
+        0.28, 0.45, Pd, hint=(1, 0, 0))
+td.beam(fb_ + V((1.6, 0, 0)) + nrm * 0.25, fb_ + V((2.6, 0, 0)) + nrm * 0.6, 0.4, 0.4, Pd)
 # Stirnpanzer über dem Cockpit
 tb.hull(both([(3.4, 4.2, 28.8), (3.4, 6.2, 28.0), (2.2, 6.7, 27.7), (2.8, 3.4, 29.6),
               (1.6, 5.8, 28.8)]), P2)
 for x in (-1.8, -0.6, 0.6, 1.8):
     td.box((0.7, 0.6, 0.5), (x, 6.6, 28.3), Pd, rot=(rad(-20), 0, 0))
-    td.cyl(0.2, 0.1, (x, 6.92, 28.2), M["lamp"], rot=(rad(70), 0, 0), seg=16)
+    td.cyl(0.2, 0.1, (x, 6.92, 28.2), M["lamp"] if x < 1 else M["soot"], rot=(rad(70), 0, 0), seg=16)
 # Bug: Sensorbatterie + Panzerplatten auf der unteren Frontschräge
 td.sphere(0.9, (0, 7.6, 21.4), Pd, 32)
 td.cyl(0.42, 0.2, (0, 8.42, 21.4), M["sensor"], rot=(rad(90), 0, 0), seg=24)
@@ -370,16 +378,17 @@ M["spark"] = simple("Funken", (1.0, 0.5, 0.1), 0.0, 0.3, (1.0, 0.45, 0.08), 40.0
 M["leak"] = simple("Kuehlmittel_Leck", (0.3, 0.8, 1.0), 0.0, 0.05, (0.35, 0.85, 1.0), 12.0)
 
 
-def jagged_cutter(name, center, radius, scale, rough=0.28, spike=0.14, sub=3):
-    """Zerklüfteter Schneidekörper (verbeulte Kugel) für den Durchbruch."""
+def jagged_cutter(name, blobs, rough=0.28, spike=0.14, sub=3):
+    """Zerklüftete Schneidekörper (verbeulte Kugeln) für Durchbrüche: [(Mitte, Radius, Skalierung)]."""
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
-    off = V((random.random() * 40, random.random() * 40, random.random() * 40))
-    for v in bm.verts:
-        d = v.co.normalized()
-        k = 1 + rough * mnoise.noise(d * 2.3 + off) + random.uniform(-spike, spike)
-        p = d * radius * k
-        v.co = V((p.x * scale[0], p.y * scale[1], p.z * scale[2])) + V(center)
+    for center, radius, scale in blobs:
+        res = bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+        off = V((random.random() * 40, random.random() * 40, random.random() * 40))
+        for v in res["verts"]:
+            d = v.co.normalized()
+            k = 1 + rough * mnoise.noise(d * 2.3 + off) + random.uniform(-spike, spike)
+            p = d * radius * k
+            v.co = V((p.x * scale[0], p.y * scale[1], p.z * scale[2])) + V(center)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -393,9 +402,11 @@ def jagged_cutter(name, center, radius, scale, rough=0.28, spike=0.14, sub=3):
     return ob
 
 
-cutter = jagged_cutter("Schadensloch", HOLE, 3.7, (1.05, 1.05, 0.92))
+cutter = jagged_cutter("Schadensloch", [(HOLE, 3.7, (1.05, 1.05, 0.92)),
+                                         (COCKPIT_HIT, 1.35, (1.0, 0.8, 0.9))])
 ta.finish(WAIST, torso, cut=cutter)
 sl.finish(WAIST, torso, cut=cutter)
+cg.finish(WAIST, torso, cut=cutter)
 
 # Reaktorbehälter (dickwandig, ebenfalls aufgerissen)
 rv = B("Reaktorbehaelter", bevel=0.06)
@@ -486,6 +497,24 @@ for j in range(6):
            V((random.uniform(-0.2, 0.2), random.uniform(-0.2, 0.2), 0)), M["leak"], seg=6, r2=0.02)
 # Strahlungswarnzeichen neben dem Loch
 trefoil(dm, V((1.6, -4.72, 21.2)), (0, -1, 0), 0.9)
+# Cockpittreffer: Glassplitter, Funken, verkohlter Rand
+for k in range(9):
+    a = 2 * math.pi * k / 9 + random.uniform(-0.2, 0.2)
+    ax_u, ax_w = V((1, 0, 0)), nrm.cross(V((1, 0, 0))).normalized()
+    rr = 1.25 + random.uniform(-0.1, 0.25)
+    c0 = COCKPIT_HIT - nrm * 0.15 + (ax_u * math.cos(a) + ax_w * math.sin(a)) * rr
+    tip = c0 - (ax_u * math.cos(a) + ax_w * math.sin(a)) * random.uniform(0.3, 0.6) + nrm * 0.05
+    dm.hull([c0 + ax_w * 0.12 + nrm * 0.02, c0 - ax_w * 0.12 + nrm * 0.02, c0 + nrm * 0.2,
+             tip, tip + nrm * 0.08], M["canopy"])                    # stehengebliebene Glaszacken
+for k in range(3):
+    p0 = COCKPIT_HIT - nrm * 0.8 + V((random.uniform(-0.6, 0.6), 0, random.uniform(-0.4, 0.4)))
+    p1 = COCKPIT_HIT + nrm * 0.4 + V((random.uniform(-0.6, 0.6), random.uniform(0, 0.5), -1.0))
+    p2 = p1 + V((0, 0.2, -random.uniform(1.2, 2.4)))
+    dm.tube([p0, p0.lerp(p1, 0.5) + nrm * 0.2, p1, p1.lerp(p2, 0.5), p2], 0.06, M["cable"], 6)
+    dm.sphere(0.08, p2, M["spark"], 8)
+for k in range(5):                                                  # Glasscherben am Boden
+    dm.hull([V((6 + random.uniform(-3, 3), 10 + random.uniform(-2, 3), 0.02)) + V(o)
+             for o in [(0, 0, 0), (0.6, 0.1, 0), (0.2, 0.5, 0), (0.3, 0.2, 0.06)]], M["canopy"])
 dmg = dm.finish(WAIST, torso)
 text("Warnung_Reaktor", "GEFAHR  STRAHLUNG", (1.6, -4.78, 19.9), (rad(90), 0, 0), 0.4,
      M["black"], torso, 0.02)
@@ -607,32 +636,89 @@ plate(gtd, [ax0 + V(p) for p in [(-0.9, 0.6, 2.25), (0.9, 0.6, 2.25), (0.9, 6.2,
 gat = gt.finish(E_L, up_L)
 gtd.finish(E_L, gat)
 
-# --- rechts: Schienenkanone
-E_R, up_R = upper_arm(1)
-rg = B("Schienenkanone_R", bevel=0.08)
-rgd = B("Schienenkanone_R_Details")
-ax1 = E_R + V((0, 0.5, -0.4))
+# --- rechts: Arm im Kampf abgerissen – nur der Schulterstumpf ist übrig
+M["oil"] = simple("Hydraulikoel", (0.012, 0.01, 0.008), 0.0, 0.04)
+SR = V((9.8, 0, 23.4))
+st = B("Schulterstumpf_R", bevel=0.1)
+std = B("Schulterstumpf_R_Details")
+st.hull([SR + V(p) for p in [(0.6, -2.8, 2.8), (0.6, 2.8, 2.8), (2.4, -2.6, 2.2), (2.4, 2.6, 2.2),
+                             (2.6, -2.4, -0.4), (2.6, 2.0, 0.2), (1.6, -2.0, -1.4), (0.2, 0, 3.3)]], P2)
+st.cyl(1.9, 2.4, SR + V((0.9, 0, -0.6)), Pd, rot=(0, rad(90), 0), seg=40)        # Schultergelenk
+st.cyl(1.2, 3.0, SR + V((1.4, 0, -0.6)), M["steel"], rot=(0, rad(90), 0), seg=32)
+# abgerissener Oberarmrest: kurzer Träger mit zerfetztem, verkohltem Ende
+d_arm = (V((10.9, 1.4, 17.8)) - SR).normalized()
+stub_end = SR + d_arm * 2.6
+st.beam(SR, stub_end, 2.6, 2.8, P, hint=(1, 0, 0))
+st.hull([stub_end + V((random.uniform(-1.4, 1.4), random.uniform(-1.4, 1.4), random.uniform(-1.0, 0.3)))
+         for _ in range(10)], M["crater"])
+for k in range(6):                                                   # zerfetzte Blechzungen
+    a = 2 * math.pi * k / 6 + random.uniform(-0.3, 0.3)
+    q = stub_end + V((math.cos(a) * 1.3, math.sin(a) * 1.3, 0.2))
+    tip = q + d_arm * random.uniform(0.6, 1.3) + V((math.cos(a), math.sin(a), 0)) * 0.6
+    std.hull([q + V((0.3, 0, 0)), q - V((0.3, 0, 0)), q + V((0, 0.3, 0.1)), tip, tip + V((0, 0, 0.1))], P)
+# abgerissene Hydraulikzylinder
+for oy, r in ((1.6, 0.42), (-1.6, 0.36)):
+    a0 = SR + V((-1.1, oy, -0.6))
+    std.between(a0, a0 + d_arm * 2.2, r, Pd, seg=16)
+    std.between(a0 + d_arm * 2.2, a0 + d_arm * 3.4 + V((0.3, 0.2, 0)), r * 0.45, M["steel"], seg=12)
+    for j in range(5):                                               # Öl tropft
+        std.cyl(0.05, random.uniform(0.3, 0.8), a0 + d_arm * 2.0 - V((0, 0, 0.5 + j * 0.8)),
+                M["oil"], seg=6, r2=0.015)
+# heraushängende Kabel mit Funken
+for k in range(6):
+    p0 = SR + V((random.uniform(0.5, 1.5), random.uniform(-1.2, 1.2), random.uniform(-0.8, 0.4)))
+    p1 = stub_end + V((random.uniform(-0.8, 0.8), random.uniform(-0.8, 0.8), -0.4))
+    drop = random.uniform(2.0, 5.0)
+    p2 = p1 + d_arm * 0.4 - V((0, 0, drop))
+    std.tube([p0, p0.lerp(p1, 0.5) + V((0, 0, 0.2)), p1, p1.lerp(p2, 0.4) + d_arm * 0.3, p2],
+             random.uniform(0.08, 0.15), M["cable_y"] if k % 2 else M["cable"], 8)
+    std.sphere(0.12, p2, M["spark"], 8)
+    for j in range(3):
+        std.sphere(0.04, p2 + V((random.uniform(-0.4, 0.4), random.uniform(-0.4, 0.4),
+                                 random.uniform(-0.6, 0.0))), M["spark"], 6)
+trefoil(std, SR + V((2.62, 0, 1.0)), (1, 0, 0), 0.5)
+stump = st.finish(SR, torso)
+std.finish(SR, stump)
+
+# --- die abgerissene Schienenkanone liegt im Dreck
+rg = B("Wrack_Schienenkanone", bevel=0.08)
+rgd = B("Wrack_Schienenkanone_Details")
+ax1 = V((0, 0, 0))
 rg.box((3.4, 6.0, 3.6), ax1 + V((0, 2.4, 0)), P)
 for k in range(1, 13, 2):
     rgd.box((3.5, 0.14, 3.7), ax1 + V((0, k * 0.42, 0)), Pd)
 rg.box((1.7, 17.0, 1.3), ax1 + V((0, 13.6, 0)), G)
 for oz in (-0.95, 0.95):
     rg.box((1.2, 16.4, 0.45), ax1 + V((0, 13.8, oz)), M["steel"])
-    rgd.box((0.4, 15.6, 0.08), ax1 + V((0, 14.0, oz * 0.8)), M["rail"])
+    rgd.box((0.4, 15.6, 0.08), ax1 + V((0, 14.0, oz * 0.8)), M["steel"])   # Schienen erloschen
 for k in range(11):
+    if k in (6, 7):
+        continue                                                     # zwei Spulen herausgebrochen
     rg.box((2.5, 0.55, 3.0), ax1 + V((0, 6.4 + k * 1.3, 0)), M["copper"])
     rg.box((2.65, 0.14, 3.15), ax1 + V((0, 6.4 + k * 1.3, 0)), Pd)
 rg.box((2.4, 1.0, 2.6), ax1 + V((0, 22.2, 0)), Pd)
-rgd.box((0.8, 0.12, 1.3), ax1 + V((0, 22.75, 0)), M["rail"])
-for sx2 in (-1, 1):
-    rgd.cable(ax1 + V((sx2 * 1.7, 1.0, 1.2)), ax1 + V((sx2 * 0.9, 6.2, 1.2)), 0.15, M["cable_y"], 0.4)
-    rgd.cable(ax1 + V((sx2 * 1.7, 2.0, -1.2)), ax1 + V((sx2 * 0.9, 6.2, -1.0)), 0.13, M["cable"], 0.5)
+# abgerissenes Gelenk am hinteren Ende: Unterarmrest, verkohlt
+rg.cyl(1.9, 3.4, ax1 + V((0, -1.0, 0.4)), Pd, rot=(0, rad(90), 0), seg=40)
+rg.hull([ax1 + V((random.uniform(-1.6, 1.6), random.uniform(-3.4, -1.8), random.uniform(-0.6, 2.2)))
+         for _ in range(10)], M["crater"])
+for k in range(4):
+    p0 = ax1 + V((random.uniform(-1, 1), -1.5, random.uniform(-0.5, 1.5)))
+    rgd.tube([p0, p0 + V((random.uniform(-1, 1), -1.5, -0.6)), p0 + V((random.uniform(-2, 2), -3.0, -1.6))],
+             0.12, M["cable_y"] if k % 2 else M["cable"], 8)
 rgd.greebles(ax1 + V((1.72, 2.4, 0)), V((0, 1, 0)), V((0, 0, 1)), V((1, 0, 0)), 5.4, 3.0, 12,
              [Pd, P2], depth=(0.05, 0.3))
 rgd.box((3.5, 1.4, 0.45), ax1 + V((0, 4.6, 1.95)), M["hazard"])
 trefoil(rgd, ax1 + V((0, -0.62, 0.6)), (0, -1, 0), 0.6)
-railgun = rg.finish(E_R, up_R)
-rgd.finish(E_R, railgun)
+wreck = rg.finish((0, 0, 0), coll=ENV)
+wreck_d = rgd.finish((0, 0, 0), wreck, coll=ENV)
+wreck.location = (19.0, 4.0, 1.25)
+wreck.rotation_euler = (rad(-3), rad(78), rad(28))
+# Schleifspur + Erdwall
+wb = B("Erdwall_Wrack")
+for k in range(26):
+    q = V((19.0, 4.0, 0)) + V((math.sin(rad(-28)), math.cos(rad(-28)), 0)) * (-3 - k * 0.45)
+    wb.rock(random.uniform(0.3, 0.8), q + V((random.uniform(-2.2, 2.2), 0, 0.1)), M["ground"])
+wb.finish((0, 0, 0), coll=ENV)
 
 # ================================================================ LEGS
 STEP = {-1: 3.2, 1: -2.8}
@@ -806,13 +892,15 @@ for k, z in enumerate((-2.4, 0.0, 2.4)):
     light(f"Reaktorlicht_{k}", "POINT", CC + HN * 2.0 + V((0, 0, z)), (0, 0, 0), 9000,
           (0.38, 0.8, 1.0), 0.3)
 light("Kraterglut", "POINT", HOLE - HN * 0.4, (0, 0, 0), 600, (1.0, 0.4, 0.1), 0.5)
+light("Cockpit_Notlicht", "POINT", COCKPIT_HIT - nrm * 1.6, (0, 0, 0), 250, (1.0, 0.12, 0.05), 0.4)
+light("Schulterglut", "POINT", SR + d_arm * 3.6 + V((0.8, 0, 0)), (0, 0, 0), 400, (1.0, 0.4, 0.1), 0.4)
 
 if shot == "nacht":
     sky.sun_elevation = rad(-3)
     sky.sun_rotation = rad(140)
     bg.inputs[1].default_value = 0.8
     light("Mond", "SUN", (0, 0, 50), (rad(60), 0, rad(-40)), 0.2, (0.55, 0.65, 1.0), 1)
-    for x in (-1.8, -0.6, 0.6, 1.8):
+    for x in (-1.8, -0.6, 0.6):
         light(f"Stirnlicht_{x}", "SPOT", (x, 7.4, 28.0), (rad(65), 0, 0), 30000, (1.0, 0.9, 0.75),
               0.2, 40)
     expo = 0.4
@@ -831,6 +919,7 @@ SHOTS = {
     "front": ((0, 70, 14), (0, 3, 19.0), 30),
     "side": ((-78, -2, 17), (0, -1, 18.5), 34),
     "nacht": ((-30, -36, 6), (-2.0, -3.0, 20.5), 24),
+    "wrack": ((52, 30, 13), (10.0, 2.0, 15.5), 22),
 }
 camera(SHOTS, shot)
 finalize(root, exposure=expo, clamp_direct=20.0 if shot == "nacht" else 0.0)
