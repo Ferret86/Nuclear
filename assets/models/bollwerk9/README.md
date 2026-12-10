@@ -1,20 +1,37 @@
-# BW-9 „BOLLWERK“ – schwerer Kampf-Mech
+# BW-9 „BOLLWERK“ (Version 2) – schwerer Kampf-Mech mit offenem Nuklearkern
 
-Gigantischer zweibeiniger Kampfroboter, ca. **30 m hoch**. Eigener Entwurf im Stil schwerer
-Mech-Spiele, kein Nachbau eines bestehenden Designs. Komplett prozedural erzeugt.
+Gigantischer, massiger, zweibeiniger Kampfroboter, ca. **34 m hoch**. Eigener Entwurf im Stil
+schwerer Mech-Spiele, kein Nachbau eines bestehenden Designs. Komplett prozedural erzeugt.
 
-- **Torso:** facettierter Keil aus konvexen Panzerplatten, Cockpitscheibe mit Rahmen,
-  roter Sensor am Bug, Kühlschlitze, Nebelwerfer, Radarkuppel, Antenne, Reaktor mit Kühlrippen
-- **Linke Schulter:** Raketenwerfer (4×3 Rohre mit Gefechtsköpfen, hochgeklappte Schutzklappe)
-- **Rechte Schulter:** Drehturm mit Zwillings-Maschinenkanone, Mündungsbremsen, Munitionszuführung
-- **Linker Arm:** sechsläufige Gatling-Kanone mit Munitionstrommel
-- **Rechter Arm:** Schienenkanone mit Kondensatorblock, Kupferspulen und leuchtenden Schienen
-- **Beine:** kantige Kniepanzer, Hydraulik, dreizehige Klauenfüße mit Stahlkrallen und Fersensporn
-- **Lack:** dreifarbiges Tarnmuster, panzergraue Platten, rot-weiße Markierungen, Kennung „BW-9“ / „07“
+## Nuklearkern (Rücken)
+
+- Frei liegender, 10 m hoher Reaktor: weiß glühendes Zentrum, cyanfarbener Kernzylinder, Glasmantel
+- 8 grün leuchtende Brennstäbe, 14 Käfigstreben, Ringe, diagonale Schutzbügel
+- Endkappen mit Schraubenkränzen und Warnstreifen, Ventilblöcke
+- Kühlmittelleitungen (gelb/dunkel) über die Schultern und ins Becken, Kabelbündel zum Torso
+- Strahlungswarnzeichen und die Aufschrift „GEFAHR STRAHLUNG“
+- Der Kern beleuchtet die Umgebung (12 Lichtquellen zwischen Glas und Käfig). Nachts wirft er das
+  Käfigmuster auf den Mech.
+
+## Körper
+
+- **Torso:** breiter, facettierter Keil, verschraubte Zusatzpanzerplatten mit Nieten, dreigeteilte
+  Cockpitscheibe, Stirnpanzer mit 4 Scheinwerfern, Sensorbatterie am Bug, Seitentorsos mit
+  Lüftungsgittern, Nebelwerfer-Batterien, Wartungsleitern, Positionslichtern, Dachgeländer,
+  Radarkuppel, 3 Antennen, Torso-Drehkranz
+- **Becken:** Hüftaktuatoren mit Schraubenkränzen, je drei überlappende Schurzplatten, Frontschurz
+- **Linke Schulter:** Raketenwerfer 5×4 mit Gefechtsköpfen, Schutzklappe, Lüftung
+- **Rechte Schulter:** Drehturm mit Zwillings-Maschinenkanone, gelochten Laufmänteln,
+  Mündungsbremsen, Munitionszuführung, Scheinwerfern
+- **Arme:** Schulterpanzer, Doppelhydraulik, Kabelbündel. Links eine sechsläufige Gatling-Kanone mit
+  Trommel, rechts eine Schienenkanone mit 11 Kupferspulen und leuchtenden Schienen
+- **Beine:** Oberschenkel 4 × 4,4 m, große Kniepanzer, Schienbeinplatten, Doppelhydraulik,
+  dreizehige Klauenfüße mit Zehenhydraulik, Stahlkrallen und Fersensporn
+- **Lack:** dreifarbiges Tarnmuster, Panzergrau, rot-weiße Markierungen, „BW-9“, „BOLLWERK“, „07“
 
 | Datei | Inhalt |
 |---|---|
-| `bollwerk9.blend` | Blender-Szene (Mech + Schlachtfeld mit Ruinen, Kratern, Panzersperren) |
+| `bollwerk9.blend` | Blender-Szene (Mech + Schlachtfeld) |
 | `bollwerk9.glb` | Nur der Mech, für Godot |
 | `../../../tools/blender/build_bollwerk.py` | Generator-Skript |
 
@@ -27,17 +44,24 @@ blender -b -P tools/blender/build_bollwerk.py -- \
   --render renders/bollwerk9_hero.png --samples 256 --res 1600 900 --shot hero
 ```
 
-Kameras (`--shot`): `hero`, `front`, `side`, `back`.
+Kameras (`--shot`): `hero`, `reaktor` (schräg von hinten), `front`, `side`, `nacht`.
 
 ## Hierarchie
 
 ```
 BOLLWERK9 (Root)
 └── Becken
-    ├── Torso (Taille – dreht sich unabhängig von den Beinen)
+    ├── Torso (Drehkranz)
+    │   ├── Reaktor              ← offener Nuklearkern
     │   ├── Raketenwerfer_L
     │   ├── Kanonenturm_R
     │   ├── Oberarm_L ── Gatling_L
     │   └── Oberarm_R ── Schienenkanone_R
     └── Huefte_L/R (Empty) ── Oberschenkel ── Unterschenkel ── Fuss
 ```
+
+## Hinweise für Godot
+
+- Den Kern in Godot mit einem emissiven Shader (pulsierend) plus `OmniLight3D` umsetzen.
+  Zusammen mit Glow aus der Post-Processing-Stufe ergibt das den Look der Renders.
+- Prozedurale Materialien (Tarnmuster, Abrieb, Rost) müssen gebacken oder als Shader nachgebaut werden.

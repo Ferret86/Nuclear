@@ -519,7 +519,7 @@ def setup_denoise(strength=1.0):
     nt.links.new(add.outputs[0], comp.inputs["Image"])
 
 
-def finalize(root, exposure=0.0, look="AgX - Medium High Contrast"):
+def finalize(root, exposure=0.0, look="AgX - Medium High Contrast", clamp_direct=0.0):
     r = scene.render
     r.engine = "CYCLES"
     r.resolution_x, r.resolution_y = ARGS["res"]
@@ -531,7 +531,7 @@ def finalize(root, exposure=0.0, look="AgX - Medium High Contrast"):
     cy.adaptive_threshold = 0.008
     cy.use_denoising = False          # kein OIDN in diesem Build -> setup_denoise()
     cy.max_bounces = 6
-    cy.sample_clamp_direct = 0.0
+    cy.sample_clamp_direct = clamp_direct
     cy.sample_clamp_indirect = 3.0    # verhindert "Glühwürmchen"-Pixel
     cy.blur_glossy = 1.0              # Filter Glossy: weniger Reflexionsrauschen
     cy.caustics_reflective = False
