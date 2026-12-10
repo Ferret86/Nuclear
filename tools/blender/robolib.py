@@ -59,7 +59,7 @@ def simple(name, col, metal=0.0, rough=0.5, emit=None, es=0.0):
 
 
 def painted(name, col, rust=0.5, wear=1.0, rough=0.45, hazard=False,
-            metal_base=0.0, dirt=1.0, frost=0.0, hazard_cols=None):
+            metal_base=0.0, dirt=1.0, frost=0.0, hazard_cols=None, camo=None):
     """Lack mit Kantenabrieb, Rost, Schmutz von unten, Regenschlieren und optional Raureif."""
     m, nt, bs = new_mat(name)
     N, L = nt.nodes, nt.links.new
@@ -120,6 +120,21 @@ def painted(name, col, rust=0.5, wear=1.0, rough=0.45, hazard=False,
         stripe = op("GREATER_THAN", fr, 0.5)
         ha, hb_ = hazard_cols or ((0.92, 0.62, 0.04), (0.025, 0.025, 0.025))
         base = mix(stripe, ha, hb_)
+    elif camo:
+        # Drei-Ton-Tarnmuster mit harten, leicht ausgefransten Kanten
+        warp = N.new("ShaderNodeTexNoise")
+        warp.inputs["Scale"].default_value = 0.09
+        warp.inputs["Detail"].default_value = 3.0
+        warp.inputs["Distortion"].default_value = 0.6
+        L(tc.outputs["Object"], warp.inputs["Vector"])
+        warp2 = N.new("ShaderNodeTexNoise")
+        warp2.inputs["Scale"].default_value = 0.13
+        warp2.inputs["Detail"].default_value = 3.0
+        warp2.noise_dimensions = "4D"
+        warp2.inputs["W"].default_value = 3.7
+        L(tc.outputs["Object"], warp2.inputs["Vector"])
+        base = mix(mrange(warp.outputs["Fac"], 0.5, 0.52), col, camo[0])
+        base = mix(mrange(warp2.outputs["Fac"], 0.56, 0.58), base, camo[1])
     else:
         base = mix(0.0, col, col)
 
@@ -284,6 +299,16 @@ class B:
         for v in res["verts"]:
             v.co = c + (v.co - c) * (0.7 + random.random() * 0.45)
         self._assign(res["verts"], mat, False)
+
+    def hull(self, pts, mat):
+        """Facettierte Panzerplatte: konvexe Hülle aus Eckpunkten."""
+        vs = [self.bm.verts.new(self.M @ V(p)) for p in pts]
+        res = bmesh.ops.convex_hull(self.bm, input=vs, use_existing_faces=False)
+        drop = [g for g in res.get("geom_interior", []) + res.get("geom_unused", [])
+                if isinstance(g, bmesh.types.BMVert)]
+        if drop:
+            bmesh.ops.delete(self.bm, geom=drop, context="VERTS")
+        self._assign([v for v in vs if v.is_valid], mat, False)
 
     def tube(self, pts, r, mat, seg=8, caps=True):
         pts = [V(p) for p in pts]

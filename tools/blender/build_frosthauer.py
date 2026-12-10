@@ -512,7 +512,7 @@ ev.between(hp + V((0.24, 0, 1.45)), hp + V((0.35, -0.15, 1.95)), 0.06, M["parka"
 # Schneeflocken in der Luft
 flake = simple("Schneeflocke", (1, 1, 1), 0.0, 0.5, (0.9, 0.95, 1.0), 0.6)
 for _ in range(500):
-    p = V((random.uniform(-30, 25), random.uniform(-10, 40), random.uniform(0.5, 32)))
+    p = V((random.uniform(-30, 25), random.uniform(-10, 26), random.uniform(0.5, 32)))
     ev.sphere(random.uniform(0.025, 0.055), p, flake, 6)
 ev.finish((0, 0, 0), coll=ENV)
 
