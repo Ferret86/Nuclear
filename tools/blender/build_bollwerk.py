@@ -24,6 +24,7 @@ Koordinaten: X = rechts, Y = vorne, Z = oben, 1 Einheit = 1 m. Höhe ca. 34 m.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from robolib import *  # noqa: F401,F403
+from mathutils import noise as mnoise
 
 ROBOT.name = "BOLLWERK9"
 random.seed(99)
@@ -98,6 +99,11 @@ def plate(b, corners, t, mat, out_hint, inset=0.12, rivets=True):
                 q = p0.lerp(p1, (j + 0.5) / k)
                 q = q + (c - q).normalized() * 0.18 + n * (t + 0.01)
                 b.cyl(0.07, 0.08, None, M["steel"], seg=6, m=frame(n, (0, 0, 1), q))
+    PLATES.append((c, n, t))
+    return c, n, t
+
+
+PLATES = []  # (Mitte, Normale, Dicke) aller Zusatzplatten – für Einschusskrater
 
 
 def trefoil(b, center, normal, r, up=(0, 0, 1)):
@@ -223,7 +229,9 @@ tb = B("Torso", bevel=0.12)
 td = B("Torso_Details")
 C_PTS = [(5.0, -4.2, 19.0), (5.0, 3.4, 19.0), (3.0, 5.4, 19.0), (3.0, 7.8, 22.6),
          (6.0, -4.6, 27.6), (6.0, 3.0, 27.6), (3.6, 5.6, 27.6), (4.4, -3.4, 29.0), (4.4, 2.2, 29.0)]
-tb.hull(both(C_PTS), P)
+ta = B("Torso_Panzer", bevel=0.12)        # zentraler Panzerkörper (bekommt den Durchbruch)
+ta.hull(both(C_PTS), P)
+sl = B("Seitentorso_L", bevel=0.12)       # linker Seitentorso (ebenfalls beschädigt)
 # Cockpit auf der oberen Frontschräge
 e_top, e_nose = V((0, 5.6, 27.6)), V((0, 7.8, 22.6))
 nrm = V((0, 5.0, 2.2)).normalized()
@@ -260,18 +268,24 @@ S_PTS = [(5.0, -4.4, 19.2), (8.2, -3.8, 19.8), (5.0, 4.4, 19.2), (7.8, 3.8, 19.8
          (5.0, -4.6, 27.2), (8.4, -4.0, 26.4), (5.0, 4.2, 27.2), (8.0, 3.6, 26.4),
          (9.0, 0, 23.0), (8.8, -2.6, 23.0), (8.6, 2.8, 23.0)]
 for sx in SIDES:
-    tb.hull(side(S_PTS, sx), P)
+    (sl if sx < 0 else tb).hull(side(S_PTS, sx), P)
     vent(td, (sx * 6.6, 4.35, 22.8), V((sx * 0.9, -0.35, 0)).normalized(), V((0, 0, 1)),
          V((sx * 0.35, 0.94, 0)).normalized(), 2.4, 4.6)
     plate(td, side([(8.15, -3.6, 20.2), (8.15, 3.4, 20.2), (8.7, 2.6, 22.8), (8.7, -2.4, 22.8)], sx),
           0.3, P2, (sx, 0, -0.3))
-    plate(td, side([(8.7, -2.4, 23.2), (8.7, 2.6, 23.2), (8.2, 3.3, 26.1), (8.2, -3.7, 26.1)], sx),
-          0.3, P2, (sx, 0, 0.3))
-    for k in range(5):  # Nebelwerfer-Batterie
-        td.cyl(0.24, 1.0, None, M["gun"], seg=12,
-               m=frame(V((sx * 1, 0.4, 0.8)), (0, 0, 1), V((sx * 7.0, -2.8 + k * 0.55, 27.0))))
-    td.box((1.4, 3.2, 0.5), (sx * 6.7, -1.7, 26.8), Pd)
-    ladder(td, (sx * 8.5, -3.2, 15.5), (sx * 8.4, -3.4, 26.6), (sx, 0, 0))
+    if sx > 0:
+        plate(td, side([(8.7, -2.4, 23.2), (8.7, 2.6, 23.2), (8.2, 3.3, 26.1), (8.2, -3.7, 26.1)], sx),
+              0.3, P2, (sx, 0, 0.3))
+        for k in range(5):  # Nebelwerfer-Batterie
+            td.cyl(0.24, 1.0, None, M["gun"], seg=12,
+                   m=frame(V((sx * 1, 0.4, 0.8)), (0, 0, 1), V((sx * 7.0, -2.8 + k * 0.55, 27.0))))
+        td.box((1.4, 3.2, 0.5), (sx * 6.7, -1.7, 26.8), Pd)
+        ladder(td, (sx * 8.5, -3.2, 15.5), (sx * 8.4, -3.4, 26.6), (sx, 0, 0))
+    else:  # linke Seite: Platte nur noch vorn, Leiter oben abgerissen
+        plate(td, side([(8.7, 0.6, 23.2), (8.7, 2.6, 23.2), (8.2, 3.3, 26.1), (8.2, 0.4, 26.1)], sx),
+              0.3, P2, (sx, 0, 0.3))
+        ladder(td, (sx * 8.5, -3.2, 15.5), (sx * 8.46, -3.3, 21.0), (sx, 0, 0))
+        td.between((sx * 8.75, -2.85, 21.0), (sx * 9.1, -2.6, 22.1), 0.05, M["steel"], seg=6)
     td.sphere(0.2, (sx * 8.3, 3.7, 26.6), M["sensor"] if sx < 0 else M["nav_g"], 12)
     tb.sphere(2.3, (sx * 9.4, 0, 23.6), Pd, 40)                         # Schultergelenk
     tb.cyl(2.5, 1.2, (sx * 8.9, 0, 23.6), P2, rot=(0, rad(90), 0), seg=40)
@@ -280,23 +294,29 @@ for sx in SIDES:
         td.cyl(0.1, 0.15, (sx * 9.55, math.cos(a) * 2.2, 23.6 + math.sin(a) * 2.2), M["steel"],
                rot=(0, rad(90), 0), seg=6)
 # Dach: Lüftungsgitter, Geländer, Radar, Antennen
-for x in (-2.4, 2.4):
-    vent(td, (x, -1.2, 29.02), V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1)), 2.6, 3.2)
-rail(td, [(-4.2, -3.2, 29.05), (-4.2, 2.0, 29.05)], 1.0)
+vent(td, (2.4, -1.2, 29.02), V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1)), 2.6, 3.2)
+vent(td, (-2.0, 0.6, 29.02), V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1)), 2.2, 2.2)
+rail(td, [(-4.2, -0.6, 29.05), (-4.2, 2.0, 29.05)], 1.0)
+td.between((-4.2, -1.2, 29.05), (-4.6, -2.2, 29.6), 0.035, M["steel"], seg=6)   # verbogener Rest
 rail(td, [(4.2, -3.2, 29.05), (4.2, 2.0, 29.05)], 1.0)
 td.sphere(1.2, (0, 1.4, 29.4), Pd, 32)
 td.cyl(1.3, 0.25, (0, 1.4, 29.05), M["steel"], seg=32)
 td.box((2.8, 0.18, 1.0), (0, 1.4, 30.7), M["steel"])
 td.between((0, 1.4, 29.6), (0, 1.4, 30.3), 0.12, Pd, seg=8)
-for x, h in ((3.4, 6.5), (-3.4, 4.5), (2.6, 3.5)):
-    am = V((x, -3.0, 29.0))
+for x, y, h in ((3.4, -3.0, 6.5), (-3.0, 1.2, 4.5), (2.6, -3.0, 3.5)):
+    am = V((x, y, 29.0))
     td.between(am, am + V((0, -0.3, h)), 0.07, M["steel"], seg=8)
     for j in range(int(h / 1.5)):
         td.between(am + V((-0.4, -0.1, 1.2 + j * 1.5)), am + V((0.4, -0.1, 1.2 + j * 1.5)), 0.03,
                    M["steel"], seg=6)
     td.sphere(0.12, am + V((0, -0.3, h + 0.1)), M["sensor"], 10)
-# Rückseite: Rahmen, an dem der Reaktor hängt
-tb.hull(both([(4.6, -4.4, 19.6), (4.6, -6.0, 20.4), (4.6, -6.0, 26.8), (4.6, -4.6, 27.6)]), P2)
+# Rückseite (rechte, unversehrte Hälfte): Kühlrippen, Abgasrohre
+for k in range(12):
+    td.box((0.1, 0.8, 5.6), (0.6 + k * 0.34, -4.75, 23.0), M["steel"])
+td.box((4.4, 0.3, 6.0), (2.5, -4.55, 23.0), Pd)
+for x in (2.0, 3.8):
+    td.cyl(0.55, 2.6, None, Pd, seg=24, m=frame(V((0.1, -0.6, 1)), (0, 0, 1), V((x, -4.8, 28.4))))
+    td.cyl(0.5, 0.6, None, M["soot"], seg=24, m=frame(V((0.1, -0.6, 1)), (0, 0, 1), V((x + 0.1, -5.5, 29.6))))
 torso = tb.finish(WAIST, pelvis)
 td.finish(WAIST, torso)
 for sx in SIDES:
@@ -305,74 +325,170 @@ for sx in SIDES:
     text(f"Name_{'L' if sx < 0 else 'R'}", "BOLLWERK", (sx * 8.9, -0.1, 21.4),
          (rad(90), 0, rad(90) * sx), 0.8, M["black"], torso, 0.03)
 
-# ================================================================ NUKLEARKERN (Rücken)
-RC = V((0, -9.2, 23.4))     # Kernmitte
-RH = 10.0                   # Höhe Käfig
-rx = B("Reaktor", bevel=0.08)
-rxd = B("Reaktor_Details")
-zb, zt = RC.z - RH / 2, RC.z + RH / 2
-for z, s in ((zb, -1), (zt, 1)):                                     # Endkappen
-    rx.cyl(3.6, 1.2, (RC.x, RC.y, z + s * 0.3), Pd, seg=48)
-    rx.cyl(3.2, 0.6, (RC.x, RC.y, z + s * 1.1), P2, seg=48, r2=2.4 if s > 0 else 3.2)
-    rx.cyl(3.75, 0.25, (RC.x, RC.y, z - s * 0.2), M["hazard"], seg=48)
-    for k in range(20):
-        a = 2 * math.pi * k / 20
-        rxd.cyl(0.13, 0.2, (RC.x + math.cos(a) * 3.35, RC.y + math.sin(a) * 3.35, z + s * 0.92),
-                M["steel"], seg=6)
-# Leuchtender Kern: heißes Zentrum + Kernzylinder + Glasmantel
-rx.cyl(0.7, RH - 0.6, RC, M["core_hot"], seg=32)
-rx.cyl(1.3, RH - 1.4, RC, M["core"], seg=32)
-rx.cyl(1.55, RH - 1.0, RC, M["core_glass"], seg=48)
-for z in (-3.6, -1.2, 1.2, 3.6):
-    rx.cyl(1.7, 0.3, RC + V((0, 0, z)), Pd, seg=48)
-for k in range(8):                                                   # Brennstäbe
+# ================================================================ KAMPFSCHADEN + NUKLEARKERN
+# Ein Treffer hat die Panzerung hinten links oben aufgerissen. Der Reaktorkern liegt IM Torso
+# und ist durch den Durchbruch teilweise freigelegt.
+HOLE = V((-5.0, -4.4, 25.3))                        # Zentrum des Durchbruchs
+HN = V((-0.68, -0.62, 0.38)).normalized()           # Richtung aus dem Loch heraus
+CC = V((-2.0, -1.6, 23.6))                          # Reaktorachse (im Inneren)
+CH = 7.4                                            # Kernhöhe
+
+HELP = bpy.data.collections.new("Hilfsobjekte")
+scene.collection.children.link(HELP)
+
+
+def crater_mat():
+    m, nt, bs = new_mat("Brandkrater")
+    N, L = nt.nodes, nt.links.new
+    tc = N.new("ShaderNodeTexCoord")
+    n = N.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.6
+    n.inputs["Detail"].default_value = 6.0
+    L(tc.outputs["Object"], n.inputs["Vector"])
+    cr = N.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.62
+    cr.color_ramp.elements[0].color = (0, 0, 0, 1)
+    cr.color_ramp.elements[1].position = 0.72
+    cr.color_ramp.elements[1].color = (1, 1, 1, 1)
+    L(n.outputs["Fac"], cr.inputs["Fac"])
+    bs.inputs["Base Color"].default_value = (0.02, 0.016, 0.014, 1)
+    bs.inputs["Roughness"].default_value = 0.85
+    bs.inputs["Metallic"].default_value = 0.4
+    bs.inputs["Emission Color"].default_value = (1.0, 0.32, 0.05, 1)  # glimmende Ränder
+    L(cr.outputs["Color"], bs.inputs["Emission Strength"])
+    mt = N.new("ShaderNodeMath")
+    mt.operation = "MULTIPLY"
+    mt.inputs[1].default_value = 6.0
+    L(cr.outputs["Color"], mt.inputs[0])
+    L(mt.outputs[0], bs.inputs["Emission Strength"])
+    m.diffuse_color = (0.02, 0.016, 0.014, 1)
+    return m
+
+
+M["crater"] = crater_mat()
+M["spark"] = simple("Funken", (1.0, 0.5, 0.1), 0.0, 0.3, (1.0, 0.45, 0.08), 40.0)
+M["leak"] = simple("Kuehlmittel_Leck", (0.3, 0.8, 1.0), 0.0, 0.05, (0.35, 0.85, 1.0), 12.0)
+
+
+def jagged_cutter(name, center, radius, scale, rough=0.28, spike=0.14, sub=3):
+    """Zerklüfteter Schneidekörper (verbeulte Kugel) für den Durchbruch."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+    off = V((random.random() * 40, random.random() * 40, random.random() * 40))
+    for v in bm.verts:
+        d = v.co.normalized()
+        k = 1 + rough * mnoise.noise(d * 2.3 + off) + random.uniform(-spike, spike)
+        p = d * radius * k
+        v.co = V((p.x * scale[0], p.y * scale[1], p.z * scale[2])) + V(center)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(M["crater"])
+    ob = bpy.data.objects.new(name, me)
+    HELP.objects.link(ob)
+    ob.parent = torso
+    ob.location = -WAIST
+    ob.hide_render = True
+    ob.display_type = "WIRE"
+    return ob
+
+
+cutter = jagged_cutter("Schadensloch", HOLE, 3.7, (1.05, 1.05, 0.92))
+ta.finish(WAIST, torso, cut=cutter)
+sl.finish(WAIST, torso, cut=cutter)
+
+# Reaktorbehälter (dickwandig, ebenfalls aufgerissen)
+rv = B("Reaktorbehaelter", bevel=0.06)
+rv.cyl(2.6, CH + 1.2, CC, Pd, seg=48)
+rv.finish(CC, torso, cut=cutter)
+
+# Der Kern selbst
+cr_ = B("Reaktorkern", bevel=0.04)
+crd = B("Reaktorkern_Details")
+cr_.cyl(0.65, CH - 0.4, CC, M["core_hot"], seg=32)
+cr_.cyl(1.15, CH - 1.0, CC, M["core"], seg=32)
+cr_.cyl(1.38, CH - 0.6, CC, M["core_glass"], seg=48)
+for z in (-2.6, -0.9, 0.9, 2.6):
+    cr_.cyl(1.5, 0.28, CC + V((0, 0, z)), Pd, seg=48)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        crd.cyl(0.07, 0.1, CC + V((math.cos(a) * 1.5, math.sin(a) * 1.5, z + 0.16)), M["steel"], seg=6)
+for k in range(8):                                                  # Brennstäbe
     a = 2 * math.pi * k / 8 + 0.2
-    p = RC + V((math.cos(a) * 2.25, math.sin(a) * 2.25, 0))
-    rx.cyl(0.26, RH - 1.2, p, M["rod"], seg=16)
-    for z in (-4.3, 4.3):
-        rx.cyl(0.38, 0.45, p + V((0, 0, z)), M["steel"], seg=16)
-for k in range(14):                                                  # Käfigstreben
-    a = 2 * math.pi * k / 14
-    p0 = RC + V((math.cos(a) * 3.15, math.sin(a) * 3.15, -RH / 2 + 0.3))
-    rx.between(p0, p0 + V((0, 0, RH - 0.6)), 0.14, Pd, seg=8)
-for z in (-2.4, 0.0, 2.4):
-    ring = [RC + V((math.cos(a) * 3.15, math.sin(a) * 3.15, z))
-            for a in [2 * math.pi * j / 64 for j in range(65)]]
-    rxd.tube(ring, 0.12, Pd, seg=8, caps=False)
-for k in range(7):                                                   # Schutzbügel
-    a0 = 2 * math.pi * k / 7
-    for zz in (-1, 1):
-        p0 = RC + V((math.cos(a0) * 3.25, math.sin(a0) * 3.25, zz * 4.4))
-        a1 = a0 + 2 * math.pi / 14
-        p1 = RC + V((math.cos(a1) * 3.25, math.sin(a1) * 3.25, zz * 2.4))
-        rxd.between(p0, p1, 0.07, M["steel"], seg=6)
-for z in (-3.6, 0.0, 3.6):                                           # Klammern zum Torso
-    for sx in SIDES:
-        rx.beam(V((sx * 3.4, -5.9, RC.z + z)), RC + V((sx * 2.2, 2.3, z)), 0.6, 0.8, P2, hint=(0, 0, 1))
-        rx.cyl(0.45, 0.9, None, Pd, seg=16,
-               m=frame(V((0, 0, 1)), (1, 0, 0), RC + V((sx * 2.2, 2.3, z))))
-for sx in SIDES:                                                     # Kühlmittelleitungen
-    for j, ox in enumerate((1.2, 2.2)):
-        rxd.tube([RC + V((sx * ox, 0.4, RH / 2 + 1.3)),
-                  RC + V((sx * ox, 0.6, RH / 2 + 2.4)),
-                  RC + V((sx * (ox + 0.4), 2.4, RH / 2 + 2.9)),
-                  V((sx * (2.6 + j * 1.0), -4.2, 29.3)),
-                  V((sx * (2.6 + j * 1.0), -3.3, 29.0))], 0.32 - 0.06 * j,
-                 M["yellow"] if j == 0 else M["dark"], 12)
-    rxd.tube([RC + V((sx * 1.6, 0.6, -RH / 2 - 1.2)), RC + V((sx * 1.8, 1.4, -RH / 2 - 2.2)),
-              V((sx * 3.0, -5.0, 16.8)), V((sx * 3.4, -3.6, 16.4))], 0.3, M["dark"], 12)
-    rxd.box((1.0, 0.9, 0.9), RC + V((sx * 1.6, 1.6, RH / 2 + 2.75)), M["red"])
-for sx in SIDES:                                                     # Warnzeichen
-    trefoil(rxd, RC + V((sx * 3.62, 0, RH / 2 + 0.3)), (sx, 0, 0), 0.55)
-    trefoil(rxd, RC + V((sx * 3.62, 0, -RH / 2 - 0.3)), (sx, 0, 0), 0.55)
-trefoil(rxd, RC + V((0, -3.62, RH / 2 + 0.3)), (0, -1, 0), 0.55)
-for z in (-2.0, 2.0):
-    bundle(rxd, RC + V((-3.0, 1.0, z)), V((-4.6, -5.2, RC.z + z + 0.6)), 3, 0.09, 0.35,
-           mats=[M["cable"], M["cable_y"]])
-reactor = rx.finish(RC, torso)
-rxd.finish(RC, reactor)
-text("Warnung_Reaktor", "GEFAHR  STRAHLUNG", RC + V((0, -3.76, -RH / 2 - 0.3)),
-     (rad(90), 0, 0), 0.42, M["black"], reactor, 0.02)
+    p = CC + V((math.cos(a) * 1.85, math.sin(a) * 1.85, 0))
+    cr_.cyl(0.2, CH - 0.8, p, M["rod"], seg=16)
+    for z in (-CH / 2 + 0.6, CH / 2 - 0.6):
+        cr_.cyl(0.3, 0.35, p + V((0, 0, z)), M["steel"], seg=16)
+for k in range(12):                                                 # innere Käfigstreben
+    a = 2 * math.pi * k / 12
+    p0 = CC + V((math.cos(a) * 2.3, math.sin(a) * 2.3, -CH / 2))
+    cr_.between(p0, p0 + V((0, 0, CH)), 0.1, M["steel"], seg=8)
+for z in (-CH / 2, CH / 2):
+    ring = [CC + V((math.cos(a) * 2.3, math.sin(a) * 2.3, z))
+            for a in [2 * math.pi * j / 48 for j in range(49)]]
+    crd.tube(ring, 0.12, Pd, seg=8, caps=False)
+core = cr_.finish(CC, torso)
+crd.finish(CC, core)
+
+# Trümmer, Fetzen, Kabel im und am Loch
+dm = B("Kampfschaden", bevel=0.03)
+u = HN.cross(V((0, 0, 1))).normalized()
+w = u.cross(HN).normalized()
+# aufgebogene Panzerfetzen am Rand
+for k in range(11):
+    a = 2 * math.pi * k / 11 + random.uniform(-0.15, 0.15)
+    radial = u * math.cos(a) + w * math.sin(a)
+    rr = 3.6 + random.uniform(-0.3, 0.3)
+    base = HOLE + radial * rr - HN * 0.9
+    tilt = (radial * 0.55 + HN * random.uniform(0.5, 1.0)).normalized()
+    ln = random.uniform(1.0, 2.0)
+    wd = random.uniform(0.8, 1.5)
+    m = frame(tilt, radial.cross(HN), base + tilt * ln / 2)
+    pts = [m @ V((x, y, z)) for x, y, z in
+           [(-wd / 2, -0.06, -ln / 2), (wd / 2, -0.06, -ln / 2), (-wd / 2, 0.06, -ln / 2),
+            (wd / 2, 0.06, -ln / 2), (-wd * 0.3, -0.05, ln / 2), (wd * 0.4, -0.05, ln / 2 - 0.2),
+            (-wd * 0.3, 0.05, ln / 2), (wd * 0.4, 0.05, ln / 2 - 0.2), (0.0, 0.0, ln / 2 + 0.25)]]
+    dm.hull(pts, P if k % 3 else P2)
+# gebrochene Innenstreben
+for k in range(5):
+    a = 2 * math.pi * k / 5 + 0.4
+    radial = u * math.cos(a) + w * math.sin(a)
+    p0 = HOLE - HN * 2.0 + radial * 3.0
+    p1 = HOLE - HN * 1.6 + radial * random.uniform(0.6, 1.4)
+    dm.beam(p0, p1, 0.35, 0.5, Pd, hint=tuple(HN))
+    dm.hull([p1 + V((random.uniform(-0.3, 0.3), random.uniform(-0.3, 0.3), random.uniform(-0.3, 0.3)))
+             for _ in range(6)], M["steel"])                           # gesplittertes Ende
+# heraushängende Kabel mit Funken
+for k in range(7):
+    a = random.uniform(0, 2 * math.pi)
+    radial = u * math.cos(a) + w * math.sin(a)
+    p0 = CC + V((0, 0, random.uniform(-2.5, 2.5))) + HN * 2.4
+    p1 = HOLE + radial * random.uniform(0.8, 2.4) - HN * 0.6
+    drop = random.uniform(2.5, 6.0)
+    p2 = p1 + HN * 1.0 - V((0, 0, drop * 0.45))
+    p3 = p2 + HN * 0.3 - V((0, 0, drop * 0.55)) + radial * 0.3
+    pts = []
+    for (a_, b_) in ((p0, p1), (p1, p2), (p2, p3)):
+        for t in range(6):
+            pts.append(a_.lerp(b_, t / 6))
+    pts.append(p3)
+    dm.tube(pts, random.uniform(0.07, 0.14), M["cable_y"] if k % 3 == 0 else M["cable"], 8)
+    dm.sphere(0.12, p3, M["spark"], 8)
+    for j in range(4):
+        dm.sphere(0.04, p3 + V((random.uniform(-0.5, 0.5), random.uniform(-0.5, 0.5),
+                                random.uniform(-0.8, 0.1))), M["spark"], 6)
+# geborstene Kühlleitung mit austretendem Kühlmittel
+pa = CC + V((0, 0, CH / 2 - 0.4)) + HN * 1.6
+pb_ = HOLE + w * 1.6 - HN * 0.2
+dm.tube([pa, pa.lerp(pb_, 0.5) + V((0, 0, 0.4)), pb_], 0.32, M["yellow"], 12)
+for j in range(6):
+    dm.cyl(0.07, random.uniform(0.3, 0.7), pb_ + HN * 0.3 - V((0, 0, 0.6 + j * 0.9)) +
+           V((random.uniform(-0.2, 0.2), random.uniform(-0.2, 0.2), 0)), M["leak"], seg=6, r2=0.02)
+# Strahlungswarnzeichen neben dem Loch
+trefoil(dm, V((1.6, -4.72, 21.2)), (0, -1, 0), 0.9)
+dmg = dm.finish(WAIST, torso)
+text("Warnung_Reaktor", "GEFAHR  STRAHLUNG", (1.6, -4.78, 19.9), (rad(90), 0, 0), 0.4,
+     M["black"], torso, 0.02)
 
 # ================================================================ SHOULDER WEAPONS
 # --- links: Raketenwerfer 5x4
@@ -685,12 +801,11 @@ sky.dust_density = 2.0
 world.node_tree.links.new(sky.outputs[0], bg.inputs[0])
 
 # Licht des Reaktorkerns (wirft das Käfigmuster auf die Umgebung)
-# Lichter sitzen zwischen Glasmantel und Käfig, sonst blockiert der Mantel das Licht
-for k in range(6):
-    a = 2 * math.pi * k / 6 + 0.5
-    for z in (-2.5, 2.5):
-        light(f"Reaktorlicht_{k}_{z}", "POINT", RC + V((math.cos(a) * 2.75, math.sin(a) * 2.75, z)),
-              (0, 0, 0), 9000, (0.38, 0.8, 1.0), 0.35)
+# Reaktorlicht: zwischen Kern und Durchbruch, damit es aus dem Loch dringt
+for k, z in enumerate((-2.4, 0.0, 2.4)):
+    light(f"Reaktorlicht_{k}", "POINT", CC + HN * 2.0 + V((0, 0, z)), (0, 0, 0), 9000,
+          (0.38, 0.8, 1.0), 0.3)
+light("Kraterglut", "POINT", HOLE - HN * 0.4, (0, 0, 0), 600, (1.0, 0.4, 0.1), 0.5)
 
 if shot == "nacht":
     sky.sun_elevation = rad(-3)
@@ -712,10 +827,10 @@ else:
 
 SHOTS = {
     "hero": ((-34, 50, 3.0), (0, 2, 18.0), 24),
-    "reaktor": ((-30, -40, 8), (0, -4, 19.5), 26),
+    "reaktor": ((-34, -32, 22), (-3.0, -3.0, 22.5), 30),
     "front": ((0, 70, 14), (0, 3, 19.0), 30),
     "side": ((-78, -2, 17), (0, -1, 18.5), 34),
-    "nacht": ((26, -40, 4), (0, -5, 19.0), 24),
+    "nacht": ((-30, -36, 6), (-2.0, -3.0, 20.5), 24),
 }
 camera(SHOTS, shot)
 finalize(root, exposure=expo, clamp_direct=20.0 if shot == "nacht" else 0.0)

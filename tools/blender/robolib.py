@@ -304,8 +304,8 @@ class B:
         """Facettierte Panzerplatte: konvexe Hülle aus Eckpunkten."""
         vs = [self.bm.verts.new(self.M @ V(p)) for p in pts]
         res = bmesh.ops.convex_hull(self.bm, input=vs, use_existing_faces=False)
-        drop = [g for g in res.get("geom_interior", []) + res.get("geom_unused", [])
-                if isinstance(g, bmesh.types.BMVert)]
+        drop = list({g for g in res.get("geom_interior", []) + res.get("geom_unused", [])
+                     if isinstance(g, bmesh.types.BMVert)})
         if drop:
             bmesh.ops.delete(self.bm, geom=drop, context="VERTS")
         self._assign([v for v in vs if v.is_valid], mat, False)
@@ -386,7 +386,7 @@ class B:
                 self.cyl(min(gw, gh) * 0.35, gd, None, mat, seg=12,
                          m=frame(n, v, p))
 
-    def finish(self, pivot=(0, 0, 0), parent=None, coll=ROBOT):
+    def finish(self, pivot=(0, 0, 0), parent=None, coll=ROBOT, cut=None):
         pv = V(pivot)
         bmesh.ops.translate(self.bm, verts=self.bm.verts, vec=-pv)
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
@@ -406,6 +406,11 @@ class B:
             ob.location = pv - PIVOT[parent.name]
         else:
             ob.location = pv
+        if cut is not None:  # Schaden: Schneidekörper exakt abziehen (vor der Fase)
+            bo = ob.modifiers.new("Schaden", "BOOLEAN")
+            bo.operation = "DIFFERENCE"
+            bo.solver = "EXACT"
+            bo.object = cut
         if self.bevel > 0:
             mod = ob.modifiers.new("Fase", "BEVEL")
             mod.width = self.bevel
