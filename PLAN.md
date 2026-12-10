@@ -1,38 +1,43 @@
-# NUCLEAR – Spielplan (Entwurf v0.1)
+# Der Schlafwandler – Spielplan (Entwurf v0.2)
 
 > Ein Abriss-Action-Spiel im Geist der „Weg-frei-räumen“-Spiele aus der N64-Ära – aber mit eigener Geschichte,
 > eigenen Fahrzeugen, eigenen Levels und eigenem Look. Engine: **Godot 4.4+ (Forward+)**.
 
 ---
 
-## 1. Kernidee (Pitch)
+## 1. Kernidee (Pitch) – „Der Schlafwandler“
 
-Ein beschädigter Reaktorkern liegt auf einem autonomen Schwerlast-Raupenfahrzeug, dem **MEILER**.
-Er rollt nachts, bei Regen, auf einer festen Route durch die Stadt zum **Kühlbecken** am Hafen.
-Der Spieler leitet eine Abrisstruppe und muss dem MEILER den Weg freiräumen.
+**KUMPEL-7** ist ein 33 Meter hoher, uralter Bergbauroboter auf vier Spinnenbeinen. Seit Jahrzehnten
+stillgelegt – doch nachts, wenn es regnet, **schlafwandelt** er. Mit halb geschlossenen Augenlidern
+und nach vorn gestreckten Armen (Bohrer links, Schaufelrad rechts) stapft er **stur geradeaus** in
+Richtung seines alten Heimatstollens.
 
-**Was uns vom Vorbild unterscheidet:**
+**Er kann nicht gelenkt werden.** Er läuft immer exakt geradeaus – durch alles, was im Weg steht.
+Der Spieler leitet eine nächtliche Abrisstruppe und muss ihm den Weg freiräumen, **ohne ihn zu wecken**.
 
-| Thema | Unsere Variante |
+| Thema | Umsetzung |
 |---|---|
-| Scheitern | Keine Sofort-Explosion. Der MEILER hat eine **Hitzeanzeige**. Jede Kollision, jeder Stillstand und Steigungen heizen ihn auf. Regen kühlt ihn ein wenig. |
-| Route | Mehrere Weichen/Abzweige. Der Spieler kann die Route mit Schaltern ändern (kürzer, aber mehr Gebäude im Weg – oder länger, aber frei). |
-| Ziel | Das Kühlbecken ist sichtbar am Horizont (Wasser-Shader als Belohnung). |
-| Stimmung | Nacht, Regen, Nebel, Straßenlaternen – die Grafik-Pipeline aus deinen Screenshots ist der Kern-Look. |
-| Licht als Mechanik | Zerstört man ein Umspannwerk, gehen ganze Straßenzüge dunkel („die Lampe schaltet um“). Dunkle Zonen sind schwerer zu sehen, aber der MEILER fährt dort langsamer (Sensoren). |
+| Scheitern | **Schlaf-Anzeige** statt Explosion. Stolpert KUMPEL über ein Hindernis, rumpelt es zu laut in der Nähe seines Kopfes oder blendet ihn grelles Licht, wacht er ein Stück mehr auf. Ist er ganz wach → er randaliert → Level verloren. |
+| Lärm als Taktik | Abrisse **nah an KUMPEL** sind laut. Wer früh und weit vorne räumt, bleibt sicher. Wer in letzter Sekunde direkt vor seinen Füßen abreißt, riskiert ihn zu wecken. |
+| Licht als Mechanik | Straßenlaternen und beleuchtete Fenster stören seinen Schlaf. Ein Umspannwerk zerstören → ganze Straßenzüge gehen dunkel („die Lampe schaltet um“). Dafür sieht der Spieler selbst weniger. |
+| Ziel | Der Heimatstollen am Ende der Geraden. Erreicht KUMPEL ihn, legt er sich schlafen → Level geschafft. |
+| Stimmung | Nacht, Regen, Nebel – die Grafik-Pipeline aus dem Reel ist der Kern-Look. |
+| Charme | Er brummelt im Schlaf, zuckt, seine Augen glimmen. Leicht komisch, leicht unheimlich. |
+
+Modell: `assets/models/kumpel7/` – prozedural erzeugt mit `tools/blender/build_kumpel.py`.
 
 ---
 
 ## 2. Gameplay-Schleife
 
-1. **Briefing** (10 s): Kamera fliegt die Route ab, zeigt Hindernisse.
-2. **Countdown** – der MEILER startet.
-3. **Räumen**: Fahrzeug wählen, Gebäude/Hindernisse auf der Route zerstören.
+1. **Briefing** (10 s): Kamera fliegt die Gerade ab, auf der KUMPEL laufen wird.
+2. **Erstes Gähnen** – KUMPEL setzt sich in Bewegung, immer geradeaus.
+3. **Räumen**: Fahrzeug wählen, Gebäude/Hindernisse auf seiner Linie zerstören – möglichst leise und früh.
 4. **Fahrzeugwechsel**: aussteigen, zu Fuß zu einem anderen Fahrzeug laufen.
-5. **Ankunft**: MEILER erreicht das Kühlbecken → Level geschafft.
+5. **Ankunft**: KUMPEL erreicht den Stollen und schläft ein → Level geschafft.
 6. **Nachspiel (optional)**: Rest der Karte abreißen für Prozent-Wertung, Geheimnisse finden.
 
-**Wertung (Medaillen):** Zeit, maximale Hitze des MEILERs, Zerstörungs-%, gefundene Extras.
+**Wertung (Medaillen):** Zeit, niedrigste Wachheit, Zerstörungs-%, gefundene Extras.
 
 ---
 
@@ -57,7 +62,7 @@ Pro Level 2–3 Fahrzeuge → jedes Level ist ein kleines Rätsel: *Welches Werk
 2. **Ziegelviertel** – enge Gassen, Feuerleitern, Pendel. Erster Stromausfall-Effekt.
 3. **Kanalbezirk** – Brücken müssen *stehen bleiben*, Wasser-Shader überall, Bohrer.
 4. **Industriepark** – Schornsteine fallen gezielt (Fallrichtung beachten!).
-5. **Hafen** – Finale, Container stapeln, Kühlbecken.
+5. **Zechengelände** – Finale, Fördertürme, Halden – KUMPELs alter Heimatstollen.
 6. Bonuslevels: Zerstörungs-Zeitrennen, Fahrzeug-Prüfungen.
 
 ---
@@ -90,7 +95,7 @@ Godot 4 hat **keinen fertigen Gras- oder Wasser-Node** eingebaut. Wir nutzen abe
   Distanz-LOD über `visibility_range`.
 - **Wasser:** eigener `spatial`-Shader mit `hint_screen_texture` + `hint_depth_texture`:
   Tiefenfärbung, Schaum an Kanten, Normal-Maps aus `NoiseTexture2D` (zwei gegenläufig scrollend),
-  Regenringe, Spiegelung über SSR. Das Kühlbecken bekommt zusätzlich ein Cyan-Glühen.
+  Regenringe, Spiegelung über SSR. Kanäle und überflutete Senken auf KUMPELs Linie.
 
 Beide Shader können wir auch als **VisualShader** bauen, falls du lieber mit Nodes statt Code arbeitest.
 
@@ -122,7 +127,7 @@ Beide Shader können wir auch als **VisualShader** bauen, falls du lieber mit No
 nuclear/
 ├── project.godot
 ├── core/            # Spielzustand, Level-Laden, Einstellungen, Grafik-Presets
-├── meiler/          # Pfad (Path3D/PathFollow3D), Hitze-System, Weichen
+├── sleepwalker/     # KUMPEL: Geradeaus-Gang, Bein-IK, Schlaf-/Wachheits-System
 ├── vehicles/        # Basisklasse Vehicle + Rammbock, Pendel, Stampfer, ...
 ├── destruction/     # Destructible, Bruch-Generator, Debris-Pool
 ├── world/
@@ -130,7 +135,7 @@ nuclear/
 │   └── levels/
 ├── shaders/         # brick, wetness, grass, water, rain_ripple, film_grain
 ├── vfx/             # Regen, Staub, Funken, Nebelvolumen
-├── ui/              # HUD (Hitze, Distanz, Minikarte), Menüs
+├── ui/              # HUD (Wachheit, Distanz, Minikarte), Menüs
 └── tools/           # Blender-Python-Skripte (optional), Debug-Overlays
 ```
 
@@ -142,7 +147,7 @@ nuclear/
 |---|---|---|
 | M0 | **Projekt-Setup** | Godot-Projekt, Ordner, Input-Map, Graubox-Testlevel |
 | M1 | **Fahren & Kaputtmachen** | Rammbock fährt, ein Graubox-Haus zerbricht. *Macht das Spaß?* → das ist der wichtigste Test! |
-| M2 | **MEILER** | Fährt eine Route, Hitze-System, Gewinn/Niederlage |
+| M2 | **KUMPEL** | Läuft geradeaus (Bein-IK, Schritt-Erschütterung), Wachheits-System, Gewinn/Niederlage |
 | M3 | **Grafik-Stufen 1–5** | Bausatz, Farben, Texturen, Nässe, Licht – Toggle-Tasten 1–8 |
 | M4 | **Grafik-Stufen 6–8** | Nebel, Regen, Post-Processing, Gras- & Wasser-Shader |
 | M5 | **Zweites & drittes Fahrzeug** | Pendel + Stampfer |
@@ -158,4 +163,4 @@ nuclear/
 2. **Plattform:** Nur PC – oder auch Steam Deck / Mobile? (beeinflusst Grafik-Budget stark)
 3. **Stil:** Eher realistisch wie im Reel, oder leicht stilisiert (dickere Formen, Comic-Farben)?
 4. **Steuerung:** Arcade-Fahrphysik (einfacher, spaßiger) oder echte `VehicleBody3D`-Simulation?
-5. **Name:** „NUCLEAR“ als Arbeitstitel behalten?
+5. **Name:** Arbeitstitel „Der Schlafwandler“ / „KUMPEL-7“?
